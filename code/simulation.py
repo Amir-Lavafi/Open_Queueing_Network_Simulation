@@ -1,4 +1,5 @@
 
+import os
 import random
 import simpy
 import numpy as np
@@ -171,8 +172,10 @@ def run_experiment():
 
     replications_df = pd.DataFrame(all_results)
 
+    os.makedirs("results", exist_ok=True)
+
     replications_df.to_csv(
-        "replication_results.csv",
+        os.path.join("results", "replication_results.csv"),
         index=False
     )
 
@@ -195,7 +198,7 @@ def run_experiment():
     summary_df = pd.DataFrame(summary)
 
     summary_df.to_csv(
-        "summary_results.csv",
+        os.path.join("results", "summary_results.csv"),
         index=False
     )
 

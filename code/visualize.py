@@ -1,9 +1,12 @@
 
+import os
 import pandas as pd
 import matplotlib.pyplot as plt
 
 
-df = pd.read_csv("summary_results.csv")
+df = pd.read_csv(
+    os.path.join("results", "summary_results.csv")
+)
 df = df.set_index("Metric")
 
 
@@ -53,7 +56,7 @@ def plot_queue_metric(metric, theoretical, ylabel, title, filename):
     plt.grid(True)
     plt.legend()
     plt.tight_layout()
-    plt.savefig(filename, dpi=300)
+    plt.savefig(os.path.join("results", filename), dpi=300)
     plt.show()
 
 
@@ -129,5 +132,5 @@ for metric, theoretical, ylabel, filename in [
     plt.grid(True)
     plt.legend()
     plt.tight_layout()
-    plt.savefig(filename, dpi=300)
+    plt.savefig(os.path.join("results", filename), dpi=300)
     plt.show()
