@@ -6,10 +6,17 @@ from config import SERVICE_RATES
 
 
 class QueueNetwork:
-    def __init__(self, env, monitor, measurement_start):
+    def __init__(
+        self,
+        env,
+        monitor,
+        measurement_start,
+        measurement_end
+    ):
         self.env = env
         self.monitor = monitor
         self.measurement_start = measurement_start
+        self.measurement_end = measurement_end
 
         self.servers = {
             q: simpy.Resource(env, capacity=1)
@@ -42,7 +49,11 @@ class QueueNetwork:
 
             self.monitor.customer_leaves_queue(queue_id)
 
-        if arrival_time >= self.measurement_start:
+        if (
+            self.measurement_start
+            <= arrival_time
+            < self.measurement_end
+        ):
             self.monitor.visits[queue_id].append({
                 "waiting": waiting_time,
                 "response": departure_time - arrival_time

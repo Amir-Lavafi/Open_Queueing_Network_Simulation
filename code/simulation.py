@@ -77,7 +77,8 @@ def run_replication(seed):
     network = QueueNetwork(
         env,
         monitor,
-        MEASUREMENT_START
+        MEASUREMENT_START,
+        MEASUREMENT_END
     )
 
     env.process(
