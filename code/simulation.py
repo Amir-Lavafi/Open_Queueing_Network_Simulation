@@ -1,6 +1,7 @@
 
 import random
 import simpy
+import numpy as np
 
 from config import ARRIVAL_RATE
 from monitor import QueueMonitor
@@ -13,6 +14,8 @@ MEASUREMENT_TIME = 100_000
 
 MEASUREMENT_START = WARMUP_TIME
 MEASUREMENT_END = WARMUP_TIME + MEASUREMENT_TIME
+
+NUMBER_OF_REPLICATIONS = 30
 
 
 def customer_generator(env, network, monitor):
@@ -31,7 +34,6 @@ def customer_generator(env, network, monitor):
             return
 
         yield env.timeout(interarrival_time)
-
         customer_id += 1
 
         env.process(
@@ -52,18 +54,18 @@ def measurement_controller(env, monitor):
 
     yield env.timeout(MEASUREMENT_TIME)
 
-    queue_results, network_average = (
-        monitor.get_time_averages(
-            MEASUREMENT_START,
-            MEASUREMENT_END
-        )
+    return monitor.get_time_averages(
+        MEASUREMENT_START,
+        MEASUREMENT_END
     )
 
-    return queue_results, network_average
+
+def average(values):
+    return float(np.mean(values)) if values else float("nan")
 
 
-def run_simulation():
-    random.seed(42)
+def run_replication(seed):
+    random.seed(seed)
 
     env = simpy.Environment()
 
@@ -90,44 +92,81 @@ def run_simulation():
 
     queue_results, network_average = controller.value
 
-    print("\n--- Queue Statistics ---")
+    results = {}
 
     for q in [1, 2, 3, 4]:
         visits = monitor.visits[q]
 
-        avg_waiting = (
-            sum(v["waiting"] for v in visits) / len(visits)
-            if visits else 0
+        results[f"Q{q}_L"] = queue_results[q]["L"]
+        results[f"Q{q}_LQ"] = queue_results[q]["LQ"]
+        results[f"Q{q}_rho"] = queue_results[q]["rho"]
+
+        results[f"Q{q}_W"] = average([
+            visit["response"] for visit in visits
+        ])
+
+        results[f"Q{q}_WQ"] = average([
+            visit["waiting"] for visit in visits
+        ])
+
+    results["N"] = network_average
+    results["R"] = average(monitor.network_responses)
+
+    return results
+
+
+def calculate_confidence_interval(values):
+    mean = np.mean(values)
+    std = np.std(values, ddof=1)
+    standard_error = std / np.sqrt(len(values))
+
+    critical_value = 2.045
+
+    margin = critical_value * standard_error
+
+    return mean, mean - margin, mean + margin
+
+
+def run_experiment():
+    all_results = []
+
+    for run_number in range(NUMBER_OF_REPLICATIONS):
+        seed = 1000 + run_number
+
+        print(
+            f"Running replication "
+            f"{run_number + 1}/{NUMBER_OF_REPLICATIONS}..."
         )
 
-        avg_response = (
-            sum(v["response"] for v in visits) / len(visits)
-            if visits else 0
-        )
+        results = run_replication(seed)
+        all_results.append(results)
 
-        stats = queue_results[q]
+    metric_names = all_results[0].keys()
 
-        print(f"\nQueue {q}")
-        print(f"L:   {stats['L']:.4f}")
-        print(f"LQ:  {stats['LQ']:.4f}")
-        print(f"W:   {avg_response:.4f}")
-        print(f"WQ:  {avg_waiting:.4f}")
-        print(f"rho: {stats['rho']:.4f}")
-
-    print("\n--- Network Statistics ---")
-
-    responses = monitor.network_responses
-
-    avg_response = (
-        sum(responses) / len(responses)
-        if responses else 0
+    print("\n--- Final Results (95% Confidence Intervals) ---")
+    print(
+        f"{'Metric':<12}"
+        f"{'Mean':>12}"
+        f"{'Lower CI':>12}"
+        f"{'Upper CI':>12}"
     )
 
-    print(f"N: {network_average:.4f}")
-    print(f"R: {avg_response:.4f}")
+    for metric in metric_names:
+        values = [
+            result[metric] for result in all_results
+        ]
 
-    print("\nSimulation completed.")
+        mean, lower, upper = (
+            calculate_confidence_interval(values)
+        )
+
+        print(
+            f"{metric:<12}"
+            f"{mean:>12.4f}"
+            f"{lower:>12.4f}"
+            f"{upper:>12.4f}"
+        )
 
 
 if __name__ == "__main__":
-    run_simulation()
+    run_experiment()
