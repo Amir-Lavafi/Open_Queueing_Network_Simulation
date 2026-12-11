@@ -2,6 +2,7 @@
 import random
 import simpy
 import numpy as np
+import pandas as pd
 
 from config import ARRIVAL_RATE
 from monitor import QueueMonitor
@@ -15,7 +16,7 @@ MEASUREMENT_TIME = 100_000
 MEASUREMENT_START = WARMUP_TIME
 MEASUREMENT_END = WARMUP_TIME + MEASUREMENT_TIME
 
-NUMBER_OF_REPLICATIONS = 30
+NUMBER_OF_REPLICATIONS = 5
 
 
 def customer_generator(env, network, monitor):
@@ -168,6 +169,37 @@ def run_experiment():
             f"{upper:>12.4f}"
         )
 
+    replications_df = pd.DataFrame(all_results)
+
+    replications_df.to_csv(
+        "replication_results.csv",
+        index=False
+    )
+
+    summary = []
+
+    for metric in replications_df.columns:
+        values = replications_df[metric].dropna()
+
+        mean, lower, upper = calculate_confidence_interval(
+            values
+        )
+
+        summary.append({
+            "Metric": metric,
+            "Mean": mean,
+            "Lower_CI": lower,
+            "Upper_CI": upper
+        })
+
+    summary_df = pd.DataFrame(summary)
+
+    summary_df.to_csv(
+        "summary_results.csv",
+        index=False
+    )
+
+    print("\nResults saved successfully.")
 
 if __name__ == "__main__":
     run_experiment()
