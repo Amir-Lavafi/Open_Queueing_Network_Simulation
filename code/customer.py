@@ -1,27 +1,25 @@
 
 import random
 
-from config import ROUTING, ARRIVAL_RATE
+from config import ROUTING
 
 
-def customer_process(env, customer_id, network):
-
+def customer_process(
+    env,
+    customer_id,
+    network,
+    monitor,
+    measurement_start
+):
     current_queue = 1
+    network_arrival = env.now
 
-    print(
-        f"\n{env.now:.3f}: "
-        f"Customer {customer_id} enters the network"
-    )
+    monitor.customer_enters_network()
 
     while current_queue is not None:
-        visit = yield env.process(
-            network.serve(customer_id, current_queue)
-        )
 
-        print(
-            f"{env.now:.3f}: "
-            f"Customer {customer_id} "
-            f"finished Queue {current_queue}"
+        yield env.process(
+            network.serve(customer_id, current_queue)
         )
 
         destinations = list(
@@ -38,15 +36,11 @@ def customer_process(env, customer_id, network):
             k=1
         )[0]
 
-        if current_queue is None:
-            print(
-                f"{env.now:.3f}: "
-                f"Customer {customer_id} exits the network"
-            )
+    network_departure = env.now
 
-        else:
-            print(
-                f"{env.now:.3f}: "
-                f"Customer {customer_id} moves to "
-                f"Queue {current_queue}"
-            )
+    monitor.customer_leaves_network()
+
+    if network_arrival >= measurement_start:
+        monitor.network_responses.append(
+            network_departure - network_arrival
+        )
